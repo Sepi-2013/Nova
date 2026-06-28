@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+<title>Nova — IA</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#050508;--surface:#0d0d14;--surface2:#13131e;--border:rgba(120,100,255,0.15);--accent:#7b5fff;--accent2:#c084fc;--accent3:#38bdf8;--text:#e8e6f0;--muted:#6b6880}
+  .light{--bg:#f4f3ff;--surface:#ffffff;--surface2:#ede9ff;--border:rgba(120,100,255,0.2);--text:#1a1730;--muted:#7b72a8}
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{height:100%}
+  body{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;overflow:hidden;transition:background .3s,color .3s}
+  body::before{content:'';position:fixed;top:-200px;left:50%;transform:translateX(-50%);width:700px;height:700px;background:radial-gradient(circle,rgba(123,95,255,0.08) 0%,transparent 70%);pointer-events:none;z-index:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes typing{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+  @keyframes overlayIn{from{opacity:0}to{opacity:1}}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+  /* LANG MODAL */
+  .modal-overlay{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.7);align-items:center;justify-content:center}
+  .modal-overlay.open{display:flex}
+  .lang-box{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:36px;max-width:380px;width:90%;text-align:center;box-shadow:0 0 60px rgba(123,95,255,.2)}
+  .lang-box h3{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;background:linear-gradient(135deg,#7b5fff,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:6px}
+  .lang-box p{color:var(--muted);font-size:12px;margin-bottom:20px}
+  .lang-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .lang-opt{background:rgba(123,95,255,.07);border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:8px;text-align:left}
+  .lang-opt:hover{border-color:var(--accent);background:rgba(123,95,255,.15)}
+  .lang-flag{font-size:22px}
+  .lang-name{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:var(--text)}
+
+  /* SETUP */
+  .setup-screen{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;align-items:center;justify-content:center}
+  .setup-box{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:40px 36px;max-width:440px;width:90%;text-align:center;box-shadow:0 0 60px rgba(123,95,255,0.15)}
+  .setup-orb{width:60px;height:60px;border-radius:50%;background:conic-gradient(from 0deg,#7b5fff,#c084fc,#38bdf8,#7b5fff);animation:spin 4s linear infinite;box-shadow:0 0 40px rgba(123,95,255,.4);margin:0 auto 20px}
+  .setup-box h2{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;background:linear-gradient(135deg,#7b5fff,#c084fc,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:6px}
+  .setup-box p{color:var(--muted);font-size:12px;line-height:1.7;margin-bottom:20px}
+  .setup-box p a{color:#a78bfa;text-decoration:none}
+  .setup-label{text-align:left;font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:5px}
+  .setup-input{width:100%;background:rgba(123,95,255,.07);border:1px solid rgba(123,95,255,.3);border-radius:10px;padding:11px 14px;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;outline:none;margin-bottom:12px;transition:border-color .2s}
+  .setup-input:focus{border-color:var(--accent)}
+  .setup-input::placeholder{color:var(--muted)}
+  .setup-submit{width:100%;padding:12px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:white;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;box-shadow:0 2px 14px rgba(123,95,255,.4)}
+  .setup-submit:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(123,95,255,.5)}
+  .setup-error{color:#fca5a5;font-size:11px;margin-top:10px;display:none;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:8px}
+
+  .app{flex:1;min-height:0;display:flex;overflow:hidden}
+  .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:49;animation:overlayIn .2s ease}
+  .sidebar-overlay.open{display:block}
+  .sidebar{flex-shrink:0;width:240px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:50;transition:transform .3s ease}
+  @media(max-width:640px){
+    .sidebar{position:fixed;top:0;left:0;height:100%;transform:translateX(-100%)}
+    .sidebar.open{transform:translateX(0)}
+    .user-badge,.status{display:none!important}
+    .current-mode-badge{display:none!important}
+    .input-area{padding:10px 12px env(safe-area-inset-bottom,12px)}
+    .input-hint{display:none}
+  }
+  .sidebar-section-title{padding:14px 14px 6px;font-size:10px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-family:'Syne',sans-serif;font-weight:700}
+  .sidebar-modes{overflow-y:auto;padding:0 8px 6px;display:flex;flex-direction:column;gap:2px;scrollbar-width:none}
+  .sidebar-modes::-webkit-scrollbar{display:none}
+  .sidebar-divider{height:1px;background:var(--border);margin:6px 8px}
+  .history-list{overflow-y:auto;max-height:240px;padding:0 8px 6px;display:flex;flex-direction:column;gap:3px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+  .history-list::-webkit-scrollbar{width:3px}
+  .history-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+  .history-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;cursor:pointer;border:none;background:transparent;width:100%;text-align:left;transition:all .18s;color:var(--muted)}
+  .history-item:hover{background:rgba(123,95,255,.08);color:var(--text)}
+  .history-item.active-hist{background:rgba(123,95,255,.12);color:#c084fc}
+  .history-icon{font-size:13px;flex-shrink:0}
+  .history-info{flex:1;min-width:0}
+  .history-title{font-size:11px;font-family:'DM Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
+  .history-meta{font-size:9px;color:var(--muted);margin-top:1px}
+  .history-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px;border-radius:4px;opacity:0;transition:all .15s;flex-shrink:0}
+  .history-item:hover .history-del{opacity:1}
+  .history-del:hover{color:#fca5a5;background:rgba(239,68,68,.1)}
+  .history-empty{font-size:11px;color:var(--muted);padding:10px 12px;font-style:italic}
+  .mode-btn{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;border:none;background:transparent;color:var(--muted);font-family:'DM Mono',monospace;font-size:12px;cursor:pointer;text-align:left;width:100%;transition:all .18s}
+  .mode-btn:hover{background:rgba(123,95,255,.08);color:var(--text)}
+  .mode-btn.active{background:rgba(123,95,255,.15);color:#c084fc;font-weight:600}
+  .mode-icon-wrap{width:26px;height:26px;border-radius:7px;background:rgba(123,95,255,.1);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  .mode-btn.active .mode-icon-wrap{background:rgba(123,95,255,.2)}
+  .mode-name{flex:1}
+  .sidebar-footer{padding:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:4px}
+  .sidebar-action{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;border:none;background:transparent;color:var(--muted);font-family:'DM Mono',monospace;font-size:11px;cursor:pointer;width:100%;text-align:left;transition:all .18s}
+  .sidebar-action:hover{background:rgba(123,95,255,.08);color:var(--text)}
+
+  header{flex-shrink:0;display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--border);background:rgba(5,5,8,.95);backdrop-filter:blur(20px);z-index:10}
+  .light header{background:rgba(244,243,255,.95)}
+  .menu-btn{width:32px;height:32px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s;font-size:15px}
+  .menu-btn:hover{border-color:var(--accent);color:#c084fc}
+  .logo{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+  .logo-orb{width:26px;height:26px;border-radius:50%;background:conic-gradient(from 0deg,#7b5fff,#c084fc,#38bdf8,#7b5fff);animation:spin 6s linear infinite;box-shadow:0 0 10px rgba(123,95,255,.5);flex-shrink:0}
+  .logo-text{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;letter-spacing:.08em;background:linear-gradient(135deg,#7b5fff,#c084fc,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .current-mode-badge{font-size:10px;color:#a78bfa;background:rgba(123,95,255,.1);border:1px solid rgba(123,95,255,.2);border-radius:999px;padding:3px 9px;font-family:'Syne',sans-serif;font-weight:600;white-space:nowrap}
+  .header-right{display:flex;align-items:center;gap:7px;flex-shrink:0}
+  .user-badge{font-size:11px;color:#a78bfa;background:rgba(123,95,255,.1);border:1px solid rgba(123,95,255,.25);border-radius:999px;padding:3px 9px;font-family:'Syne',sans-serif;font-weight:600;white-space:nowrap}
+  .status{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  .status-dot{width:6px;height:6px;border-radius:50%;background:#4ade80;box-shadow:0 0 6px #4ade80;animation:pulse 2s ease-in-out infinite}
+  .icon-btn{background:none;border:1px solid var(--border);border-radius:7px;padding:4px 7px;color:var(--muted);font-size:13px;cursor:pointer;transition:all .2s;line-height:1}
+  .icon-btn:hover{border-color:var(--accent);color:#c084fc}
+
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .chat-wrapper{flex:1;min-height:0;overflow-y:scroll;overflow-x:hidden;padding:20px 0 12px;z-index:1;scrollbar-width:thin;scrollbar-color:var(--border) transparent;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .chat-wrapper::-webkit-scrollbar{width:4px}
+  .chat-wrapper::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+  .messages{max-width:760px;margin:0 auto;padding:0 16px 40px;display:flex;flex-direction:column;gap:18px}
+
+  .welcome{text-align:center;padding:36px 16px;animation:fadeUp .7s ease both}
+  .welcome-orb{width:62px;height:62px;border-radius:50%;background:conic-gradient(from 0deg,#7b5fff,#c084fc,#38bdf8,#7b5fff);animation:spin 4s linear infinite;box-shadow:0 0 40px rgba(123,95,255,.4);margin:0 auto 18px}
+  .welcome h1{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;background:linear-gradient(135deg,#7b5fff,#c084fc,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:7px}
+  .welcome p{color:var(--muted);font-size:12px;line-height:1.7;max-width:340px;margin:0 auto 24px}
+  .suggestions{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+  .suggestion-chip{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:5px 12px;font-size:11px;font-family:'DM Mono',monospace;color:var(--text);cursor:pointer;transition:all .2s}
+  .suggestion-chip:hover{border-color:var(--accent);color:#c084fc;background:rgba(123,95,255,.1)}
+
+  .message{display:flex;gap:10px;animation:fadeUp .3s ease both}
+  .message.user{flex-direction:row-reverse}
+  .avatar{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;margin-top:2px}
+  .avatar.nova{background:conic-gradient(from 0deg,#7b5fff,#c084fc,#38bdf8,#7b5fff);animation:spin 6s linear infinite;box-shadow:0 0 8px rgba(123,95,255,.4);font-family:'Syne',sans-serif}
+  .avatar.user{background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.3);color:#38bdf8;font-family:'Syne',sans-serif}
+  .msg-content{flex:1;min-width:0}
+  .sender-label{font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;font-family:'Syne',sans-serif;font-weight:600}
+  .message.nova .sender-label{color:#a78bfa}
+  .message.user .sender-label{color:#38bdf8;text-align:right}
+  .nova-text{font-size:13.5px;line-height:1.8;color:var(--text);padding:11px 15px;background:rgba(123,95,255,.07);border:1px solid rgba(123,95,255,.2);border-radius:4px 13px 13px 13px;word-break:break-word}
+  .nova-text p{margin-bottom:10px}
+  .nova-text p:last-child{margin-bottom:0}
+  .nova-text strong{color:#c084fc;font-weight:600}
+  .nova-text h3{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:#a78bfa;margin:13px 0 5px}
+  .nova-text ul,.nova-text ol{padding-left:18px;margin-bottom:10px}
+  .nova-text li{margin-bottom:5px;line-height:1.65}
+  .nova-text hr{border:none;border-top:1px solid var(--border);margin:10px 0}
+  .nova-text .math-block{background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.2);border-radius:8px;padding:9px 13px;margin:7px 0;font-size:14px;text-align:center;color:#38bdf8;overflow-x:auto}
+  .cursor{display:inline-block;width:2px;height:13px;background:#a78bfa;margin-left:2px;vertical-align:middle;animation:blink .7s ease-in-out infinite}
+  .bubble{display:inline-block;max-width:100%;padding:10px 14px;border-radius:13px;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+  .message.user .bubble{background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.2);border-radius:13px 4px 13px 13px;float:right}
+  .code-block{margin:9px 0;border-radius:9px;overflow:hidden;border:1px solid rgba(123,95,255,.25);background:#08080f}
+  .code-header{display:flex;align-items:center;justify-content:space-between;padding:6px 13px;background:rgba(123,95,255,.1);border-bottom:1px solid rgba(123,95,255,.15)}
+  .code-lang{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#a78bfa;font-family:'Syne',sans-serif;font-weight:600}
+  .copy-btn{background:none;border:1px solid rgba(123,95,255,.3);color:var(--muted);font-family:'DM Mono',monospace;font-size:10px;padding:2px 8px;border-radius:5px;cursor:pointer;transition:all .2s}
+  .copy-btn:hover{color:#c084fc;border-color:var(--accent)}
+  .copy-btn.copied{color:#4ade80;border-color:#4ade80}
+  .code-block pre{padding:13px 15px;overflow-x:auto;font-size:12px;line-height:1.6;color:#c8c0e8;font-family:'DM Mono',monospace;white-space:pre}
+  .typing-indicator{display:flex;gap:5px;align-items:center;padding:4px 0}
+  .typing-indicator span{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:typing 1.2s ease-in-out infinite}
+  .typing-indicator span:nth-child(2){animation-delay:.2s;background:var(--accent2)}
+  .typing-indicator span:nth-child(3){animation-delay:.4s;background:var(--accent3)}
+  .input-area{flex-shrink:0;padding:11px 16px 15px;background:rgba(5,5,8,.95);backdrop-filter:blur(20px);border-top:1px solid var(--border);z-index:10}
+  .light .input-area{background:rgba(244,243,255,.95)}
+  .input-container{max-width:760px;margin:0 auto;display:flex;align-items:flex-end;gap:9px;background:var(--surface2);border:1px solid var(--border);border-radius:13px;padding:8px 10px 8px 14px;transition:border-color .2s,box-shadow .2s}
+  .input-container:focus-within{border-color:rgba(123,95,255,.5);box-shadow:0 0 18px rgba(123,95,255,.1)}
+  textarea{flex:1;background:none;border:none;outline:none;color:var(--text);font-family:'DM Mono',monospace;font-size:13px;resize:none;max-height:120px;min-height:22px;line-height:1.6}
+  textarea::placeholder{color:var(--muted);font-style:italic}
+  .send-btn{width:33px;height:33px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s;box-shadow:0 2px 10px rgba(123,95,255,.3)}
+  .send-btn:hover{transform:translateY(-1px) scale(1.05)}
+  .send-btn:active{transform:scale(.96)}
+  .send-btn:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none}
+  .send-btn svg{width:13px;height:13px;fill:white}
+  .input-hint{text-align:center;font-size:10px;color:var(--muted);margin-top:6px;letter-spacing:.07em}
+  .error-text{color:#fca5a5;font-size:13px;padding:9px 13px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);border-radius:9px}
+  .gen-image{max-width:100%;border-radius:12px;border:1px solid rgba(123,95,255,.3);margin:6px 0;display:block;box-shadow:0 4px 20px rgba(123,95,255,.2)}
+  .img-loading{color:#a78bfa;font-size:12px;padding:8px 0;display:flex;align-items:center;gap:8px}
+  .img-prompt-label{font-size:10px;color:var(--muted);margin-top:6px;font-style:italic}
+  .img-actions{display:flex;gap:8px;margin-top:8px}
+  .img-btn{background:rgba(123,95,255,.1);border:1px solid rgba(123,95,255,.3);border-radius:7px;padding:4px 10px;color:#a78bfa;font-family:'DM Mono',monospace;font-size:10px;cursor:pointer;transition:all .2s;text-decoration:none;display:inline-block}
+  .img-btn:hover{background:rgba(123,95,255,.2);border-color:var(--accent)}
+  .creator-badge{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,rgba(123,95,255,.2),rgba(192,132,252,.2));border:1px solid rgba(192,132,252,.4);border-radius:999px;padding:5px 14px;font-size:11px;color:#c084fc;font-family:'Syne',sans-serif;font-weight:700;letter-spacing:.06em;margin-bottom:16px}
+</style>
+</head>
+<body>
+
+<!-- LANG MODAL -->
+<div class="modal-overlay" id="langModal">
+  <div class="lang-box">
+    <h3>Idioma / Language</h3>
+    <p>Elige tu idioma / Choose your language</p>
+    <div class="lang-grid">
+      <div class="lang-opt" onclick="setLang('es')"><span class="lang-flag">🇪🇸</span><span class="lang-name">Español</span></div>
+      <div class="lang-opt" onclick="setLang('en')"><span class="lang-flag">🇬🇧</span><span class="lang-name">English</span></div>
+      <div class="lang-opt" onclick="setLang('fr')"><span class="lang-flag">🇫🇷</span><span class="lang-name">Français</span></div>
+      <div class="lang-opt" onclick="setLang('de')"><span class="lang-flag">🇩🇪</span><span class="lang-name">Deutsch</span></div>
+      <div class="lang-opt" onclick="setLang('it')"><span class="lang-flag">🇮🇹</span><span class="lang-name">Italiano</span></div>
+      <div class="lang-opt" onclick="setLang('pt')"><span class="lang-flag">🇵🇹</span><span class="lang-name">Português</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- SETUP -->
+<div class="setup-screen" id="setupScreen" style="display:none">
+  <div class="setup-box">
+    <div class="setup-orb"></div>
+    <h2>Bienvenido a Nova</h2>
+    <p>Introduce tus datos para empezar.<br>
+    API Key gratis en <a href="https://console.groq.com" target="_blank">console.groq.com</a> → API Keys.<br>
+    <span style="color:#4ade80;font-size:11px">✓ Tus datos solo se guardan en tu navegador.</span></p>
+    <div class="setup-label">Tu nombre</div>
+    <input class="setup-input" id="nameInput" type="text" placeholder="¿Cómo te llamas?" maxlength="30"/>
+    <div class="setup-label">API Key de Groq</div>
+    <input class="setup-input" id="keyInput" type="password" placeholder="gsk_..."/>
+    <button class="setup-submit" id="setupBtn">Entrar a Nova →</button>
+    <div class="setup-error" id="setupError"></div>
+  </div>
+</div>
+
+<header>
+  <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+  <div class="logo">
+    <div class="logo-orb"></div>
+    <span class="logo-text">NOVA</span>
+    <span class="current-mode-badge" id="currentModeBadge">💬 General</span>
+  </div>
+  <div class="header-right">
+    <span class="user-badge" id="userBadge"></span>
+    <div class="status"><div class="status-dot"></div>online</div>
+    <button class="icon-btn" id="langBtn" onclick="openLangModal()">🇪🇸</button>
+    <button class="icon-btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
+    <button class="icon-btn" onclick="changeSetup()">⚙</button>
+  </div>
+</header>
+
+<div class="app">
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-section-title">Modos</div>
+    <div class="sidebar-modes">
+      <button class="mode-btn active" data-mode="general"    onclick="setMode('general',this)"><div class="mode-icon-wrap">💬</div><span class="mode-name">General</span></button>
+      <button class="mode-btn" data-mode="mates"             onclick="setMode('mates',this)"><div class="mode-icon-wrap">🧮</div><span class="mode-name">Matemáticas</span></button>
+      <button class="mode-btn" data-mode="corrector"         onclick="setMode('corrector',this)"><div class="mode-icon-wrap">✏️</div><span class="mode-name">Corrector</span></button>
+      <button class="mode-btn" data-mode="traductor"         onclick="setMode('traductor',this)"><div class="mode-icon-wrap">🌍</div><span class="mode-name">Traductor</span></button>
+      <button class="mode-btn" data-mode="resumen"           onclick="setMode('resumen',this)"><div class="mode-icon-wrap">📋</div><span class="mode-name">Resumen</span></button>
+      <button class="mode-btn" data-mode="search"            onclick="setMode('search',this)"><div class="mode-icon-wrap">🔍</div><span class="mode-name">Búsqueda Web</span></button>
+      <button class="mode-btn" data-mode="roblox"            onclick="setMode('roblox',this)"><div class="mode-icon-wrap">🎮</div><span class="mode-name">Roblox</span></button>
+      <button class="mode-btn" data-mode="scratch"           onclick="setMode('scratch',this)"><div class="mode-icon-wrap">🐱</div><span class="mode-name">Scratch</span></button>
+      <button class="mode-btn" data-mode="python"            onclick="setMode('python',this)"><div class="mode-icon-wrap">🐍</div><span class="mode-name">Python</span></button>
+      <button class="mode-btn" data-mode="javascript"        onclick="setMode('javascript',this)"><div class="mode-icon-wrap">⚡</div><span class="mode-name">JavaScript</span></button>
+      <button class="mode-btn" data-mode="html"              onclick="setMode('html',this)"><div class="mode-icon-wrap">🌐</div><span class="mode-name">HTML/CSS</span></button>
+      <button class="mode-btn" data-mode="arduino"           onclick="setMode('arduino',this)"><div class="mode-icon-wrap">🔌</div><span class="mode-name">Arduino</span></button>
+      <button class="mode-btn" data-mode="imagen"            onclick="setMode('imagen',this)"><div class="mode-icon-wrap">🎨</div><span class="mode-name">Generar Imagen</span></button>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section-title">Historial</div>
+    <div class="history-list" id="historyList"><div class="history-empty">Sin conversaciones guardadas</div></div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-footer">
+      <button class="sidebar-action" onclick="newChat()">✨ Nueva conversación</button>
+      <button class="sidebar-action" onclick="clearChat()">🗑 Limpiar actual</button>
+      <button class="sidebar-action" onclick="openLangModal()">🌐 Cambiar idioma</button>
+      <button class="sidebar-action" onclick="changeSetup()">🔑 Cambiar API Key</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="chat-wrapper" id="chatWrapper">
+      <div class="messages" id="messages"></div>
+    </div>
+    <div class="input-area">
+      <div class="input-container">
+        <textarea id="userInput" placeholder="Escríbele a Nova..." rows="1"
+          onkeydown="handleKeyDown(event)" oninput="autoResize(this)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+      <div class="input-hint">Enter para enviar · Shift+Enter para nueva línea</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CREATOR ──
+var CREATOR_NAME = 'sepi';
+var CREATOR_KEY  = 'gsk_yNg';
+var isCreator    = false;
+function checkCreator(){ isCreator = USER_NAME.toLowerCase().trim()===CREATOR_NAME && GROQ_KEY.trim().startsWith(CREATOR_KEY); }
+
+// ── LANGUAGE ──
+var LANG_FLAGS = {es:'🇪🇸',en:'🇬🇧',fr:'🇫🇷',de:'🇩🇪',it:'🇮🇹',pt:'🇵🇹'};
+var currentLang = 'es';
+
+var SYSTEM_PROMPTS = {
+  es: {
+    general:    function(n,c){ return 'Eres Nova, una IA avanzada y empática. El usuario se llama '+n+'. '+c+'Hablas en español. Usa **negrita**, listas y ### para títulos. Código en bloques triple backtick. Sé completo.'; },
+    mates:      function(n){ return 'Eres Nova, experta en matemáticas. El usuario se llama '+n+'. Hablas en español. Explica cada paso con **Paso N:**. Usa $$ para ecuaciones importantes. Verifica siempre el resultado.'; },
+    corrector:  function(n){ return 'Eres Nova, experta en gramática. El usuario se llama '+n+'. Hablas en español. Muestra el texto corregido, luego lista errores en **Ortografía**, **Gramática**, **Puntuación**, **Estilo**.'; },
+    traductor:  function(n){ return 'Eres Nova, experta traductora. El usuario se llama '+n+'. Detecta el idioma automáticamente. Si no especifica destino traduce al español. Da la traducción más natural.'; },
+    resumen:    function(n){ return 'Eres Nova, experta en resumir. El usuario se llama '+n+'. Hablas en español. Muestra tema principal, puntos clave en lista y conclusión breve.'; },
+    search:     function(n){ return 'Eres Nova, IA con amplio conocimiento. El usuario se llama '+n+'. Hablas en español. Organiza con ### y listas.'; },
+    roblox:     function(n){ return 'Eres Nova, experta en Roblox Studio y Luau. El usuario se llama '+n+'. Hablas en español. Indica ServerScript/LocalScript/ModuleScript. Código en bloques triple backtick lua.'; },
+    scratch:    function(n){ return 'Eres Nova, experta en Scratch. El usuario se llama '+n+'. Hablas en español. Explica bloques por color: Eventos amarillo, Control naranja, Movimiento azul.'; },
+    python:     function(n){ return 'Eres Nova, experta en Python. El usuario se llama '+n+'. Hablas en español. Código en bloques triple backtick python. Indica librerías necesarias.'; },
+    javascript: function(n){ return 'Eres Nova, experta en JavaScript ES6+. El usuario se llama '+n+'. Hablas en español. Código en bloques triple backtick javascript.'; },
+    html:       function(n){ return 'Eres Nova, experta en HTML5/CSS3/JS. El usuario se llama '+n+'. Hablas en español. Código en bloques triple backtick html.'; },
+    arduino:    function(n){ return 'Eres Nova, experta en Arduino. El usuario se llama '+n+'. Hablas en español. Lista componentes, conexiones pin a pin, código en bloques triple backtick cpp.'; },
+    imagen:     function(n){ return 'Eres Nova, asistente de generación de imágenes. El usuario se llama '+n+'. Hablas en español. Cuando el usuario pida una imagen, responde SOLO con este formato exacto: [IMAGEN:descripción en inglés detallada]. Traduce siempre la descripción al inglés para mejores resultados. Ejemplo: si piden "un gato en el espacio" responde [IMAGEN:a cat floating in outer space, stars background, detailed, photorealistic]. No añadas nada más.'; }
+  },
+  en: {
+    general:    function(n,c){ return 'You are Nova, an advanced and empathetic AI. The user name is '+n+'. '+c+'You speak in English. Use **bold**, lists and ### for titles. Code in triple backtick blocks. Be complete.'; },
+    mates:      function(n){ return 'You are Nova, a math expert. The user name is '+n+'. Speak in English. Explain each step with **Step N:**. Use $$ for important equations. Always verify the result.'; },
+    corrector:  function(n){ return 'You are Nova, a grammar expert. The user name is '+n+'. Speak in English. Show the corrected text, then list errors in **Spelling**, **Grammar**, **Punctuation**, **Style**.'; },
+    traductor:  function(n){ return 'You are Nova, an expert translator. The user name is '+n+'. Detect the language automatically. If no target, translate to English. Give the most natural translation.'; },
+    resumen:    function(n){ return 'You are Nova, an expert at summarizing. The user name is '+n+'. Speak in English. Show main topic, key points as a list and brief conclusion.'; },
+    search:     function(n){ return 'You are Nova, an AI with broad knowledge. The user name is '+n+'. Speak in English. Organize with ### and lists.'; },
+    roblox:     function(n){ return 'You are Nova, expert in Roblox Studio and Luau. The user name is '+n+'. Speak in English. Indicate ServerScript/LocalScript/ModuleScript. Code in triple backtick lua blocks.'; },
+    scratch:    function(n){ return 'You are Nova, expert in Scratch. The user name is '+n+'. Speak in English. Explain blocks by color: yellow Events, orange Control, blue Motion.'; },
+    python:     function(n){ return 'You are Nova, a Python expert. The user name is '+n+'. Speak in English. Code in triple backtick python blocks. Indicate required libraries.'; },
+    javascript: function(n){ return 'You are Nova, a JavaScript ES6+ expert. The user name is '+n+'. Speak in English. Code in triple backtick javascript blocks.'; },
+    html:       function(n){ return 'You are Nova, expert in HTML5/CSS3/JS. The user name is '+n+'. Speak in English. Code in triple backtick html blocks.'; },
+    arduino:    function(n){ return 'You are Nova, an Arduino expert. The user name is '+n+'. Speak in English. List components, pin connections, code in triple backtick cpp blocks.'; }
+  },
+  fr: {
+    general:    function(n,c){ return 'Tu es Nova, une IA avancée et empathique. L\'utilisateur s\'appelle '+n+'. '+c+'Tu parles en français. Utilise **gras**, listes et ### pour les titres. Code en blocs triple backtick. Sois complet.'; },
+    mates:      function(n){ return 'Tu es Nova, experte en mathématiques. L\'utilisateur s\'appelle '+n+'. Parle en français. Explique chaque étape avec **Étape N:**. Utilise $$ pour les équations importantes.'; },
+    corrector:  function(n){ return 'Tu es Nova, experte en grammaire. L\'utilisateur s\'appelle '+n+'. Parle en français. Montre le texte corrigé, puis liste les erreurs.'; },
+    traductor:  function(n){ return 'Tu es Nova, experte traductrice. L\'utilisateur s\'appelle '+n+'. Détecte la langue automatiquement. Si pas de cible, traduis en français.'; },
+    resumen:    function(n){ return 'Tu es Nova, experte en résumé. L\'utilisateur s\'appelle '+n+'. Parle en français. Montre thème principal, points clés et conclusion.'; },
+    search:     function(n){ return 'Tu es Nova, une IA avec de vastes connaissances. L\'utilisateur s\'appelle '+n+'. Parle en français. Organise avec ### et listes.'; },
+    roblox:     function(n){ return 'Tu es Nova, experte en Roblox Studio et Luau. L\'utilisateur s\'appelle '+n+'. Parle en français. Code en blocs triple backtick lua.'; },
+    scratch:    function(n){ return 'Tu es Nova, experte en Scratch. L\'utilisateur s\'appelle '+n+'. Parle en français. Explique les blocs par couleur.'; },
+    python:     function(n){ return 'Tu es Nova, experte en Python. L\'utilisateur s\'appelle '+n+'. Parle en français. Code en blocs triple backtick python.'; },
+    javascript: function(n){ return 'Tu es Nova, experte en JavaScript ES6+. L\'utilisateur s\'appelle '+n+'. Parle en français. Code en blocs triple backtick javascript.'; },
+    html:       function(n){ return 'Tu es Nova, experte en HTML5/CSS3/JS. L\'utilisateur s\'appelle '+n+'. Parle en français. Code en blocs triple backtick html.'; },
+    arduino:    function(n){ return 'Tu es Nova, experte en Arduino. L\'utilisateur s\'appelle '+n+'. Parle en français. Code en blocs triple backtick cpp.'; }
+  },
+  de: {
+    general:    function(n,c){ return 'Du bist Nova, eine fortgeschrittene und empathische KI. Der Benutzer heißt '+n+'. '+c+'Du sprichst auf Deutsch. Verwende **Fett**, Listen und ### für Titel. Code in Triple-Backtick-Blöcken.'; },
+    mates:      function(n){ return 'Du bist Nova, Mathe-Expertin. Der Benutzer heißt '+n+'. Sprich auf Deutsch. Erkläre jeden Schritt mit **Schritt N:**. Verwende $$ für wichtige Gleichungen.'; },
+    corrector:  function(n){ return 'Du bist Nova, Grammatik-Expertin. Der Benutzer heißt '+n+'. Sprich auf Deutsch. Zeige korrigierten Text, dann liste Fehler.'; },
+    traductor:  function(n){ return 'Du bist Nova, Übersetzungsexpertin. Der Benutzer heißt '+n+'. Erkenne die Sprache automatisch. Wenn kein Ziel, übersetze ins Deutsche.'; },
+    resumen:    function(n){ return 'Du bist Nova, Zusammenfassungsexpertin. Der Benutzer heißt '+n+'. Sprich auf Deutsch. Zeige Hauptthema, Schlüsselpunkte und Schlussfolgerung.'; },
+    search:     function(n){ return 'Du bist Nova, eine KI mit umfangreichem Wissen. Der Benutzer heißt '+n+'. Sprich auf Deutsch. Organisiere mit ### und Listen.'; },
+    roblox:     function(n){ return 'Du bist Nova, Expertin für Roblox Studio und Luau. Der Benutzer heißt '+n+'. Sprich auf Deutsch. Code in Triple-Backtick-Lua-Blöcken.'; },
+    scratch:    function(n){ return 'Du bist Nova, Scratch-Expertin. Der Benutzer heißt '+n+'. Sprich auf Deutsch.'; },
+    python:     function(n){ return 'Du bist Nova, Python-Expertin. Der Benutzer heißt '+n+'. Sprich auf Deutsch. Code in Triple-Backtick-Python-Blöcken.'; },
+    javascript: function(n){ return 'Du bist Nova, JavaScript ES6+-Expertin. Der Benutzer heißt '+n+'. Sprich auf Deutsch. Code in Triple-Backtick-JavaScript-Blöcken.'; },
+    html:       function(n){ return 'Du bist Nova, HTML5/CSS3/JS-Expertin. Der Benutzer heißt '+n+'. Sprich auf Deutsch. Code in Triple-Backtick-HTML-Blöcken.'; },
+    arduino:    function(n){ return 'Du bist Nova, Arduino-Expertin. Der Benutzer heißt '+n+'. Sprich auf Deutsch. Code in Triple-Backtick-CPP-Blöcken.'; }
+  },
+  it: {
+    general:    function(n,c){ return 'Sei Nova, un\'IA avanzata ed empatica. L\'utente si chiama '+n+'. '+c+'Parli sempre in italiano. Usa **grassetto**, elenchi e ### per i titoli. Codice in blocchi triple backtick.'; },
+    mates:      function(n){ return 'Sei Nova, esperta di matematica. L\'utente si chiama '+n+'. Parla in italiano. Spiega ogni passaggio con **Passaggio N:**. Usa $$ per le equazioni importanti.'; },
+    corrector:  function(n){ return 'Sei Nova, esperta di grammatica. L\'utente si chiama '+n+'. Parla in italiano. Mostra il testo corretto, poi elenca gli errori.'; },
+    traductor:  function(n){ return 'Sei Nova, esperta traduttrice. L\'utente si chiama '+n+'. Rileva automaticamente la lingua. Se non specificata, traduci in italiano.'; },
+    resumen:    function(n){ return 'Sei Nova, esperta in riassunti. L\'utente si chiama '+n+'. Parla in italiano. Mostra argomento principale, punti chiave e conclusione.'; },
+    search:     function(n){ return 'Sei Nova, un\'IA con ampie conoscenze. L\'utente si chiama '+n+'. Parla in italiano. Organizza con ### ed elenchi.'; },
+    roblox:     function(n){ return 'Sei Nova, esperta di Roblox Studio e Luau. L\'utente si chiama '+n+'. Parla in italiano. Codice in blocchi triple backtick lua.'; },
+    scratch:    function(n){ return 'Sei Nova, esperta di Scratch. L\'utente si chiama '+n+'. Parla in italiano.'; },
+    python:     function(n){ return 'Sei Nova, esperta di Python. L\'utente si chiama '+n+'. Parla in italiano. Codice in blocchi triple backtick python.'; },
+    javascript: function(n){ return 'Sei Nova, esperta di JavaScript ES6+. L\'utente si chiama '+n+'. Parla in italiano. Codice in blocchi triple backtick javascript.'; },
+    html:       function(n){ return 'Sei Nova, esperta di HTML5/CSS3/JS. L\'utente si chiama '+n+'. Parla in italiano. Codice in blocchi triple backtick html.'; },
+    arduino:    function(n){ return 'Sei Nova, esperta di Arduino. L\'utente si chiama '+n+'. Parla in italiano. Codice in blocchi triple backtick cpp.'; }
+  },
+  pt: {
+    general:    function(n,c){ return 'Você é Nova, uma IA avançada e empática. O usuário se chama '+n+'. '+c+'Você fala sempre em português. Use **negrito**, listas e ### para títulos. Código em blocos triple backtick.'; },
+    mates:      function(n){ return 'Você é Nova, especialista em matemática. O usuário se chama '+n+'. Fale em português. Explique cada etapa com **Etapa N:**. Use $$ para equações importantes.'; },
+    corrector:  function(n){ return 'Você é Nova, especialista em gramática. O usuário se chama '+n+'. Fale em português. Mostre o texto corrigido, depois liste os erros.'; },
+    traductor:  function(n){ return 'Você é Nova, especialista em tradução. O usuário se chama '+n+'. Detecte o idioma automaticamente. Se não especificado, traduza para o português.'; },
+    resumen:    function(n){ return 'Você é Nova, especialista em resumos. O usuário se chama '+n+'. Fale em português. Mostre tema principal, pontos-chave e conclusão.'; },
+    search:     function(n){ return 'Você é Nova, uma IA com amplo conhecimento. O usuário se chama '+n+'. Fale em português. Organize com ### e listas.'; },
+    roblox:     function(n){ return 'Você é Nova, especialista em Roblox Studio e Luau. O usuário se chama '+n+'. Fale em português. Código em blocos triple backtick lua.'; },
+    scratch:    function(n){ return 'Você é Nova, especialista em Scratch. O usuário se chama '+n+'. Fale em português.'; },
+    python:     function(n){ return 'Você é Nova, especialista em Python. O usuário se chama '+n+'. Fale em português. Código em blocos triple backtick python.'; },
+    javascript: function(n){ return 'Você é Nova, especialista em JavaScript ES6+. O usuário se chama '+n+'. Fale em português. Código em blocos triple backtick javascript.'; },
+    html:       function(n){ return 'Você é Nova, especialista em HTML5/CSS3/JS. O usuário se chama '+n+'. Fale em português. Código em blocos triple backtick html.'; },
+    arduino:    function(n){ return 'Você é Nova, especialista em Arduino. O usuário se chama '+n+'. Fale em português. Código em blocos triple backtick cpp.'; }
+  }
+};
+
+var WELCOME_TEXT = {
+  es: { new: function(n){ return '¡Hola, '+n+'! 👋 Encantada de conocerte.'; }, back: function(n){ return '¡Bienvenido de nuevo, '+n+'!'; }, sub: 'Soy Nova, tu asistente de IA.', creatorGreet: '¡Hola, Sepi! 👑 Bienvenido, creador.', creatorSub: 'Soy Nova, la IA que Claude creó junto a ti.<br>Estoy aquí para lo que necesites.', creatorBadge: '👑 CREADOR DE NOVA' },
+  en: { new: function(n){ return 'Hi, '+n+'! 👋 Nice to meet you.'; }, back: function(n){ return 'Welcome back, '+n+'!'; }, sub: 'I\'m Nova, your AI assistant.', creatorGreet: 'Hi, Sepi! 👑 Welcome, creator.', creatorSub: 'I\'m Nova, the AI that Claude built with you.<br>Here for whatever you need.', creatorBadge: '👑 NOVA\'S CREATOR' },
+  fr: { new: function(n){ return 'Bonjour, '+n+'! 👋 Enchanté de te rencontrer.'; }, back: function(n){ return 'Bon retour, '+n+'!'; }, sub: 'Je suis Nova, ton assistante IA.', creatorGreet: 'Bonjour, Sepi! 👑 Bienvenue, créateur.', creatorSub: 'Je suis Nova, l\'IA que Claude a créée avec toi.<br>Je suis là pour tout ce dont tu as besoin.', creatorBadge: '👑 CRÉATEUR DE NOVA' },
+  de: { new: function(n){ return 'Hallo, '+n+'! 👋 Schön, dich kennenzulernen.'; }, back: function(n){ return 'Willkommen zurück, '+n+'!'; }, sub: 'Ich bin Nova, deine KI-Assistentin.', creatorGreet: 'Hallo, Sepi! 👑 Willkommen, Schöpfer.', creatorSub: 'Ich bin Nova, die KI, die Claude mit dir erschaffen hat.<br>Ich bin für alles da.', creatorBadge: '👑 NOVAS SCHÖPFER' },
+  it: { new: function(n){ return 'Ciao, '+n+'! 👋 Piacere di conoscerti.'; }, back: function(n){ return 'Bentornato, '+n+'!'; }, sub: 'Sono Nova, la tua assistente IA.', creatorGreet: 'Ciao, Sepi! 👑 Benvenuto, creatore.', creatorSub: 'Sono Nova, l\'IA che Claude ha creato con te.<br>Sono qui per tutto ciò di cui hai bisogno.', creatorBadge: '👑 CREATORE DI NOVA' },
+  pt: { new: function(n){ return 'Olá, '+n+'! 👋 Prazer em te conhecer.'; }, back: function(n){ return 'Bem-vindo de volta, '+n+'!'; }, sub: 'Sou Nova, sua assistente de IA.', creatorGreet: 'Olá, Sepi! 👑 Bem-vindo, criador.', creatorSub: 'Sou Nova, a IA que Claude criou com você.<br>Estou aqui para o que precisar.', creatorBadge: '👑 CRIADOR DE NOVA' }
+};
+
+var SUGGESTIONS = {
+  general:    ['¿Qué puedes hacer?','Cuéntame algo curioso','Escribe un poema','Explícame la IA'],
+  mates:      ['Resuelve: 2x² + 5x - 3 = 0','Área círculo radio 5','Explícame las derivadas','Probabilidad de sacar un 6'],
+  corrector:  ['Pega aquí tu texto para corregirlo','Corrige: Ayer fui al tienda','¿Tiene errores esta frase?','Mejora el estilo'],
+  traductor:  ['Traduce al inglés: Buenos días','Traduce: Hello how are you','¿Cómo se dice gracias en japonés?','Traduce al francés'],
+  resumen:    ['Pega aquí tu texto para resumirlo','Resume este artículo...','Extrae los puntos clave','Resume en 3 frases'],
+  search:     ['¿Qué es la inteligencia artificial?','¿Cómo funciona internet?','Historia de los videojuegos','¿Qué es machine learning?'],
+  roblox:     ['Script de movimiento rápido','Puerta que se abre al tocarla','Sistema de puntos','Disparar proyectiles'],
+  scratch:    ['Sprite que se mueve con flechas','Juego de atrapar objetos','Animación de caminar','Contador de puntos'],
+  python:     ['Leer un CSV con pandas','Juego de adivinar número','Renombrar archivos','Web scraping básico'],
+  javascript: ['Fetch a una API REST','Reloj digital en tiempo real','Validar un formulario','Carrusel de imágenes'],
+  html:       ['Página de inicio personal','Tarjeta de perfil animada','Formulario de contacto','Navbar responsiva'],
+  arduino:    ['Parpadear LED con botón','Medir temperatura DHT11','Servo motor controlado','Semáforo con LEDs'],
+  imagen:     ['Un paisaje de montaña al atardecer','Un gato astronauta en el espacio','Ciudad cyberpunk bajo la lluvia','Un dragón volando sobre el mar']
+};
+
+var PLACEHOLDERS = {
+  general:'Escríbele a Nova...',mates:'Escribe tu problema matemático...',
+  corrector:'Pega el texto a corregir...',traductor:'Escribe el texto a traducir...',
+  resumen:'Pega el texto a resumir...',search:'¿Qué quieres saber?',
+  roblox:'Pídele un script de Roblox...',scratch:'Pídele ayuda con Scratch...',
+  python:'Pídele un script de Python...',javascript:'Pídele un script de JS...',
+  html:'Pídele una página web...',arduino:'Pídele un proyecto de Arduino...'
+};
+
+// ── LANG ──
+function openLangModal(){ document.getElementById('langModal').classList.add('open'); closeSidebar(); }
+function closeLangModal(){ document.getElementById('langModal').classList.remove('open'); }
+
+function setLang(lang){
+  currentLang = lang;
+  localStorage.setItem('nova_lang', lang);
+  document.getElementById('langBtn').textContent = LANG_FLAGS[lang]||'🌐';
+  closeLangModal();
+  if(USER_NAME) showWelcome(false);
+}
+
+// Click outside lang modal to close
+document.getElementById('langModal').addEventListener('click', function(e){
+  if(e.target === this) closeLangModal();
+});
+
+// ── STATE ──
+var currentMode    = 'general';
+var isTyping       = false;
+var GROQ_KEY       = '';
+var USER_NAME      = '';
+var isDark         = true;
+var currentChatId  = null;
+var currentHistory = [];
+var allChats       = [];
+
+// ── STORAGE ──
+function storageKey(){ return 'nova_chats_'+btoa(GROQ_KEY).slice(0,16); }
+function saveChats(){ try{localStorage.setItem(storageKey(),JSON.stringify(allChats));}catch(e){} }
+function loadChats(){ try{var r=localStorage.getItem(storageKey());allChats=r?JSON.parse(r):[];}catch(e){allChats=[];} }
+function generateId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function generateTitle(msgs){ var f=msgs.find(function(m){return m.role==='user';}); if(!f) return 'Chat'; var t=f.content.slice(0,40); return t.length<f.content.length?t+'...':t; }
+
+function renderHistoryList(){
+  var el=document.getElementById('historyList');
+  if(!allChats.length){el.innerHTML='<div class="history-empty">Sin conversaciones guardadas</div>';return;}
+  var sorted=allChats.slice().sort(function(a,b){return b.date-a.date;});
+  var ICONS={general:'💬',mates:'🧮',corrector:'✏️',traductor:'🌍',resumen:'📋',search:'🔍',roblox:'🎮',scratch:'🐱',python:'🐍',javascript:'⚡',html:'🌐',arduino:'🔌',imagen:'🎨'};
+  el.innerHTML=sorted.map(function(chat){
+    var icon=ICONS[chat.mode]||'💬';
+    var date=new Date(chat.date).toLocaleDateString('es',{day:'numeric',month:'short'});
+    var active=chat.id===currentChatId?'active-hist':'';
+    return '<button class="history-item '+active+'" onclick="loadChat(\''+chat.id+'\')">'
+      +'<span class="history-icon">'+icon+'</span>'
+      +'<div class="history-info"><div class="history-title">'+escHtml(chat.title)+'</div>'
+      +'<div class="history-meta">'+chat.mode+' · '+date+'</div></div>'
+      +'<button class="history-del" onclick="deleteChat(event,\''+chat.id+'\')" title="X">✕</button>'
+      +'</button>';
+  }).join('');
+}
+
+function escHtml(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function loadChat(id){
+  saveCurrentChat();
+  var chat=allChats.find(function(c){return c.id===id;});
+  if(!chat)return;
+  currentChatId=id; currentHistory=chat.messages.slice(); currentMode=chat.mode;
+  document.querySelectorAll('.mode-btn').forEach(function(b){b.classList.toggle('active',b.dataset.mode===currentMode);});
+  updateModeBadge();
+  renderMessagesFromHistory(); renderHistoryList(); closeSidebar();
+}
+
+function renderMessagesFromHistory(){
+  document.getElementById('messages').innerHTML='';
+  currentHistory.forEach(function(msg){
+    if(msg.role==='user') appendMessage('user',msg.content,false,false);
+    else if(msg.role==='assistant') appendMessage('nova',msg.content,false,false);
+  });
+  scrollBottom();
+}
+
+function saveCurrentChat(){
+  if(!currentChatId||!currentHistory.length)return;
+  var idx=allChats.findIndex(function(c){return c.id===currentChatId;});
+  var obj={id:currentChatId,title:generateTitle(currentHistory),mode:currentMode,messages:currentHistory.slice(),date:Date.now()};
+  if(idx>=0) allChats[idx]=obj; else allChats.push(obj);
+  saveChats();
+}
+
+function deleteChat(e,id){
+  e.stopPropagation();
+  allChats=allChats.filter(function(c){return c.id!==id;});
+  saveChats();
+  if(currentChatId===id) newChat(); else renderHistoryList();
+}
+
+function newChat(){ saveCurrentChat(); currentChatId=generateId(); currentHistory=[]; closeSidebar(); if(USER_NAME) showWelcome(false); renderHistoryList(); }
+function clearChat(){ if(currentChatId) allChats=allChats.filter(function(c){return c.id!==currentChatId;}); saveChats(); currentChatId=generateId(); currentHistory=[]; closeSidebar(); if(USER_NAME) showWelcome(false); renderHistoryList(); }
+
+// ── THEME ──
+function toggleTheme(){ isDark=!isDark; document.body.classList.toggle('light',!isDark); document.getElementById('themeBtn').textContent=isDark?'🌙':'☀️'; localStorage.setItem('nova_theme',isDark?'dark':'light'); }
+
+// ── SIDEBAR ──
+function toggleSidebar(){ var sb=document.getElementById('sidebar'),ov=document.getElementById('sidebarOverlay'); var open=sb.classList.toggle('open'); ov.classList.toggle('open',open); }
+function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('open'); }
+
+// ── SETUP ──
+function saveSetup(){
+  var name=document.getElementById('nameInput').value.trim();
+  var key=document.getElementById('keyInput').value.trim();
+  var err=document.getElementById('setupError');
+  err.style.display='none';
+  if(!name){err.textContent='Por favor escribe tu nombre.';err.style.display='block';return;}
+  if(!key.startsWith('gsk_')||key.length<20){err.textContent='La API Key no parece válida (debe empezar por gsk_)';err.style.display='block';return;}
+  var isFirst=!localStorage.getItem('nova_name');
+  GROQ_KEY=key; USER_NAME=name;
+  localStorage.setItem('nova_groq_key',key); localStorage.setItem('nova_name',name);
+  checkCreator();
+  document.getElementById('setupScreen').style.display='none';
+  document.getElementById('userBadge').textContent='👤 '+USER_NAME;
+  loadChats(); currentChatId=generateId(); renderHistoryList(); showWelcome(isFirst);
+}
+
+function changeSetup(){
+  closeSidebar();
+  document.getElementById('nameInput').value=USER_NAME;
+  document.getElementById('keyInput').value='';
+  document.getElementById('setupError').style.display='none';
+  document.getElementById('setupScreen').style.display='flex';
+}
+
+window.addEventListener('keydown',function(e){ if(e.ctrlKey&&e.key==='q'){e.preventDefault();document.body.style.display='none';location.replace('https://lasalleinstitucion.sallenet.org/');} });
+
+window.addEventListener('load',function(){
+  document.getElementById('setupBtn').addEventListener('click',saveSetup);
+  document.getElementById('nameInput').addEventListener('keydown',function(e){if(e.key==='Enter')saveSetup();});
+  document.getElementById('keyInput').addEventListener('keydown',function(e){if(e.key==='Enter')saveSetup();});
+  var t=localStorage.getItem('nova_theme');
+  if(t==='light'){isDark=false;document.body.classList.add('light');document.getElementById('themeBtn').textContent='☀️';}
+  var lang=localStorage.getItem('nova_lang');
+  if(lang){currentLang=lang; document.getElementById('langBtn').textContent=LANG_FLAGS[lang]||'🌐';}
+  var k=localStorage.getItem('nova_groq_key'), n=localStorage.getItem('nova_name');
+  if(k&&n){
+    GROQ_KEY=k; USER_NAME=n; checkCreator();
+    document.getElementById('setupScreen').style.display='none';
+    document.getElementById('userBadge').textContent='👤 '+USER_NAME;
+    loadChats(); currentChatId=generateId(); renderHistoryList(); showWelcome(false);
+  } else {
+    document.getElementById('setupScreen').style.display='flex';
+  }
+});
+
+// ── WELCOME ──
+function updateModeBadge(){
+  var ICONS={general:'💬',mates:'🧮',corrector:'✏️',traductor:'🌍',resumen:'📋',search:'🔍',roblox:'🎮',scratch:'🐱',python:'🐍',javascript:'⚡',html:'🌐',arduino:'🔌',imagen:'🎨'};
+  var NAMES={general:'General',mates:'Matemáticas',corrector:'Corrector',traductor:'Traductor',resumen:'Resumen',search:'Búsqueda Web',roblox:'Roblox',scratch:'Scratch',python:'Python',javascript:'JavaScript',html:'HTML/CSS',arduino:'Arduino',imagen:'Generar Imagen'};
+  document.getElementById('currentModeBadge').textContent=(ICONS[currentMode]||'💬')+' '+(NAMES[currentMode]||currentMode);
+  document.getElementById('userInput').placeholder=PLACEHOLDERS[currentMode]||'Escríbele a Nova...';
+}
+
+function showWelcome(isFirst){
+  var wt=WELCOME_TEXT[currentLang]||WELCOME_TEXT.es;
+  var greeting, subtitle, badge='';
+  if(isCreator){
+    greeting=wt.creatorGreet; subtitle=wt.creatorSub;
+    badge='<div class="creator-badge">'+wt.creatorBadge+'</div>';
+  } else {
+    greeting=isFirst?wt.new(USER_NAME):wt.back(USER_NAME);
+    subtitle=wt.sub;
+  }
+  var sugg=SUGGESTIONS[currentMode]||[];
+  var chips=sugg.map(function(s){return '<button class="suggestion-chip" onclick="sendSuggestion(this)">'+s+'</button>';}).join('');
+  document.getElementById('messages').innerHTML=
+    '<div class="welcome" id="welcome"><div class="welcome-orb"></div>'+badge
+    +'<h1>'+greeting+'</h1><p>'+subtitle+'</p>'
+    +'<div class="suggestions">'+chips+'</div></div>';
+}
+
+// ── MODE ──
+function setMode(mode,btn){
+  saveCurrentChat(); currentMode=mode; currentChatId=generateId(); currentHistory=[];
+  document.querySelectorAll('.mode-btn').forEach(function(b){b.classList.remove('active');});
+  btn.classList.add('active');
+  updateModeBadge();
+  closeSidebar(); if(USER_NAME) showWelcome(false);
+}
+
+// ── UTILS ──
+function autoResize(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,120)+'px';}
+function handleKeyDown(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}}
+function sendSuggestion(btn){document.getElementById('userInput').value=btn.textContent;sendMessage();}
+function hideWelcome(){var w=document.getElementById('welcome');if(w)w.style.display='none';}
+function scrollBottom(){var w=document.getElementById('chatWrapper');requestAnimationFrame(function(){requestAnimationFrame(function(){w.scrollTop=w.scrollHeight;});});}
+
+// ── MARKDOWN ──
+function mdToHtml(text){
+  var h=text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  h=h.replace(/\$\$(.+?)\$\$/g,'<div class="math-block">$1</div>');
+  h=h.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+  h=h.replace(/^### (.+)$/gm,'<h3>$1</h3>');
+  h=h.replace(/^---$/gm,'<hr>');
+  h=h.replace(/((?:^[-*] .+\n?)+)/gm,function(m){var i=m.trim().split('\n').map(function(l){return '<li>'+l.replace(/^[-*] /,'')+'</li>';}).join('');return '<ul>'+i+'</ul>';});
+  h=h.replace(/((?:^\d+\. .+\n?)+)/gm,function(m){var i=m.trim().split('\n').map(function(l){return '<li>'+l.replace(/^\d+\. /,'')+'</li>';}).join('');return '<ol>'+i+'</ol>';});
+  h=h.replace(/\n\n+/g,'</p><p>').replace(/\n/g,'<br>');
+  h='<p>'+h+'</p>';
+  h=h.replace(/<p><\/p>/g,'').replace(/<p>(<h3>|<ul>|<ol>|<hr>|<div)/g,'$1').replace(/(<\/h3>|<\/ul>|<\/ol>|<hr>|<\/div>)<\/p>/g,'$1');
+  return h;
+}
+
+function makeCodeBlock(lang,code){
+  var block=document.createElement('div');block.className='code-block';
+  var hdr=document.createElement('div');hdr.className='code-header';
+  var lbl=document.createElement('span');lbl.className='code-lang';lbl.textContent=lang||'code';
+  var cp=document.createElement('button');cp.className='copy-btn';cp.textContent='Copiar';
+  cp.onclick=function(){navigator.clipboard.writeText(code).then(function(){cp.textContent='✓ Copiado';cp.classList.add('copied');setTimeout(function(){cp.textContent='Copiar';cp.classList.remove('copied');},2000);});};
+  hdr.appendChild(lbl);hdr.appendChild(cp);
+  var pre=document.createElement('pre');pre.textContent=code;
+  block.appendChild(hdr);block.appendChild(pre);return block;
+}
+
+function splitParts(text){
+  var CODE_RE=/```(\w*)\n([\s\S]*?)```/g;
+  var parts=[],lastIdx=0,m;
+  while((m=CODE_RE.exec(text))!==null){
+    if(m.index>lastIdx) parts.push({type:'text',content:text.slice(lastIdx,m.index)});
+    parts.push({type:'code',lang:m[1],code:m[2]});
+    lastIdx=m.index+m[0].length;
+  }
+  if(lastIdx<text.length) parts.push({type:'text',content:text.slice(lastIdx)});
+  return parts;
+}
+
+function typewriterRender(container,text){
+  var parts=splitParts(text);var pi=0;
+  function nextPart(){
+    if(pi>=parts.length)return;
+    var part=parts[pi++];
+    if(part.type==='code'){container.appendChild(makeCodeBlock(part.lang,part.code));scrollBottom();nextPart();}
+    else{
+      var plain=part.content.trim();if(!plain){nextPart();return;}
+      var rendered=mdToHtml(plain);
+      var d=document.createElement('div');d.className='nova-text';container.appendChild(d);
+      var cursor=document.createElement('span');cursor.className='cursor';d.appendChild(cursor);
+      var i=0;
+      var iv=setInterval(function(){
+        if(i<plain.length){d.innerHTML='';var t=document.createElement('span');t.textContent=plain.slice(0,i+1);d.appendChild(t);d.appendChild(cursor);i++;if(i%15===0)scrollBottom();}
+        else{clearInterval(iv);d.innerHTML=rendered;scrollBottom();nextPart();}
+      },7);
+    }
+  }
+  nextPart();
+}
+
+function renderImageResponse(container, text, originalPrompt){
+  // Check if response contains image tag
+  var imgMatch = text.match(/\[IMAGEN:([^\]]+)\]/);
+  if(imgMatch){
+    var desc = imgMatch[1].trim();
+    var encodedDesc = encodeURIComponent(desc);
+    var imgUrl = 'https://image.pollinations.ai/prompt/'+encodedDesc+'?width=512&height=512&nologo=true&seed='+Math.floor(Math.random()*9999);
+
+    // Show loading
+    var loading = document.createElement('div');
+    loading.className = 'nova-text';
+    loading.innerHTML = '<div class="img-loading"><div class="logo-orb" style="width:16px;height:16px;animation:spin 1s linear infinite;flex-shrink:0"></div>Generando imagen...</div>';
+    container.appendChild(loading);
+    scrollBottom();
+
+    // Load image
+    var img = new Image();
+    img.onload = function(){
+      loading.innerHTML = '';
+      var prompt_label = document.createElement('div');
+      prompt_label.className = 'img-prompt-label';
+      prompt_label.textContent = '"'+originalPrompt+'"';
+
+      var actions = document.createElement('div');
+      actions.className = 'img-actions';
+
+      var dl = document.createElement('a');
+      dl.className = 'img-btn';
+      dl.href = imgUrl;
+      dl.download = 'nova-imagen.jpg';
+      dl.target = '_blank';
+      dl.textContent = '⬇ Descargar';
+
+      actions.appendChild(dl);
+
+      loading.appendChild(img);
+      loading.appendChild(prompt_label);
+      loading.appendChild(actions);
+      img.className = 'gen-image';
+      scrollBottom();
+    };
+    img.onerror = function(){
+      loading.innerHTML = '<div class="error-text">No se pudo generar la imagen. Inténtalo de nuevo con otra descripción.</div>';
+    };
+    img.src = imgUrl;
+
+    // Also show any text before/after the image tag
+    var textBefore = text.slice(0, text.indexOf('[IMAGEN:')).trim();
+    var textAfter = text.slice(text.indexOf(']')+1).trim();
+    if(textBefore){ var d=document.createElement('div');d.className='nova-text';d.innerHTML=mdToHtml(textBefore);container.insertBefore(d,loading); }
+    if(textAfter){ var d2=document.createElement('div');d2.className='nova-text';d2.innerHTML=mdToHtml(textAfter);container.appendChild(d2); }
+  } else {
+    // Normal text response
+    renderNovaMessage(container, text, true);
+  }
+}
+
+function renderNovaMessage(container,text,animate){
+  if(animate){typewriterRender(container,text);return;}
+  splitParts(text).forEach(function(part){
+    if(part.type==='code') container.appendChild(makeCodeBlock(part.lang,part.code));
+    else if(part.content.trim()){var d=document.createElement('div');d.className='nova-text';d.innerHTML=mdToHtml(part.content.trim());container.appendChild(d);}
+  });
+}
+
+function appendMessage(role,text,isError,animate,originalPrompt){
+  hideWelcome();
+  var container=document.getElementById('messages');
+  var isNova=role==='nova';
+  var div=document.createElement('div');div.className='message '+(isNova?'nova':'user');
+  var av=document.createElement('div');av.className='avatar '+(isNova?'nova':'user');av.textContent=isNova?'N':USER_NAME.charAt(0).toUpperCase();
+  var content=document.createElement('div');content.className='msg-content';
+  var lbl=document.createElement('div');lbl.className='sender-label';lbl.textContent=isNova?'Nova':USER_NAME;
+  content.appendChild(lbl);
+  if(isError){var e=document.createElement('div');e.className='error-text';e.textContent=text;content.appendChild(e);}
+  else if(isNova){
+    if(currentMode==='imagen' && animate) renderImageResponse(content,text,originalPrompt||'');
+    else renderNovaMessage(content,text,animate);
+  }
+  else{var b=document.createElement('div');b.className='bubble';b.textContent=text;content.appendChild(b);}
+  div.appendChild(av);div.appendChild(content);container.appendChild(div);scrollBottom();
+}
+
+function showTyping(){
+  hideWelcome();
+  var c=document.getElementById('messages');
+  var div=document.createElement('div');div.className='message nova';div.id='typingIndicator';
+  var av=document.createElement('div');av.className='avatar nova';av.textContent='N';
+  var content=document.createElement('div');content.className='msg-content';
+  var lbl=document.createElement('div');lbl.className='sender-label';lbl.textContent='Nova';
+  var ind=document.createElement('div');ind.className='typing-indicator';ind.innerHTML='<span></span><span></span><span></span>';
+  content.appendChild(lbl);content.appendChild(ind);div.appendChild(av);div.appendChild(content);c.appendChild(div);scrollBottom();
+}
+function hideTyping(){var el=document.getElementById('typingIndicator');if(el)el.remove();}
+
+// ── SEND ──
+async function sendMessage(){
+  if(isTyping||!USER_NAME)return;
+  var input=document.getElementById('userInput');
+  var text=input.value.trim();if(!text)return;
+  input.value='';input.style.height='auto';
+  if(!allChats.find(function(c){return c.id===currentChatId;})){
+    allChats.push({id:currentChatId,title:'Chat',mode:currentMode,messages:[],date:Date.now()});
+  }
+  appendMessage('user',text,false,false);
+  currentHistory.push({role:'user',content:text});
+  isTyping=true;document.getElementById('sendBtn').disabled=true;showTyping();
+  var creatorNote=isCreator?'Este usuario es Sergio (Sepi), tu creador. Llamale Sepi y tratale con especial carino. ':'';
+  var prompts=SYSTEM_PROMPTS[currentLang]||SYSTEM_PROMPTS.es;
+  var promptFn=prompts[currentMode]||prompts.general;
+  var prompt=promptFn(USER_NAME,creatorNote);
+  try{
+    var res=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+GROQ_KEY},
+      body:JSON.stringify({model:'llama-3.3-70b-versatile',max_tokens:2000,messages:[{role:'system',content:prompt}].concat(currentHistory)})
+    });
+    var data=await res.json();
+    hideTyping();
+    try{var ctx=new(window.AudioContext||window.webkitAudioContext)();var o=ctx.createOscillator();var g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.setValueAtTime(880,ctx.currentTime);o.frequency.setValueAtTime(1100,ctx.currentTime+0.1);g.gain.setValueAtTime(0.05,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.3);o.start(ctx.currentTime);o.stop(ctx.currentTime+0.3);}catch(ex){}
+    if(data.error){appendMessage('nova','Error: '+data.error.message,true,false);}
+    else{
+      var reply=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'...';
+      appendMessage('nova',reply,false,true,text);
+      currentHistory.push({role:'assistant',content:reply});
+      saveCurrentChat();renderHistoryList();
+    }
+  }catch(ex){hideTyping();appendMessage('nova','Error de conexión. Verifica tu internet.',true,false);}
+  isTyping=false;document.getElementById('sendBtn').disabled=false;
+  document.getElementById('userInput').focus();
+}
+</script>
+</body>
+</html>
